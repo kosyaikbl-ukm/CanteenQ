@@ -1,0 +1,43 @@
+// Uploaded recordings, mapped by exact displayed dialogue. Student examples deliberately use TTS.
+const dialogueClips = {
+    "Hello! How are you today?": "fara_greeting",
+    "What would you like to know?": "fara_price_question",
+    "What would you like to eat?": "fara_order_food",
+    "What would you like to drink?": "fara_order_drink",
+    "The nasi lemak costs RM3.00. Can you confirm the price?": "fara_price_nasi_lemak",
+    "The burger costs RM4.00. Can you confirm the price?": "fara_price_burger",
+    "The sandwich costs RM2.50. Can you confirm the price?": "fara_price_sandwich",
+    "The fried noodles cost RM3.50. Can you confirm the price?": "fara_price_fried_noodles",
+    "The orange juice costs RM2.00. Can you confirm the price?": "fara_price_orange_juice",
+    "The mineral water costs RM1.00. Can you confirm the price?": "fara_price_mineral_water",
+    "The chocolate milk costs RM2.50. Can you confirm the price?": "fara_price_chocolate_milk",
+    "The iced tea costs RM1.50. Can you confirm the price?": "fara_price_iced_tea",
+    "What would you like to eat and drink?": "fara_order_meal",
+    "Your order is ready.": "fara_order_ready",
+    "You have paid. What would you like to ask me?": "fara_paid_question",
+    "That will be RM3.50.": "fara_total_3_5",
+    "That will be RM4.00.": "fara_total_4",
+    "That will be RM4.50.": "fara_total_4_5",
+    "That will be RM5.00.": "fara_total_5",
+    "That will be RM5.50.": "fara_total_5_5",
+    "That will be RM6.00.": "fara_total_6",
+    "That will be RM6.50.": "fara_total_6_5",
+    "Here is your change: RM3.50.": "fara_change_3_5",
+    "Here is your change: RM4.00.": "fara_change_4",
+    "Here is your change: RM4.50.": "fara_change_4_5",
+    "Here is your change: RM5.00.": "fara_change_5",
+    "Here is your change: RM5.50.": "fara_change_5_5",
+    "Here is your change: RM6.00.": "fara_change_6",
+    "Here is your change: RM6.50.": "fara_change_6_5",
+    "Your friend wants to save money. Which is cheaper: the burger or the sandwich?": "fara_compare_burger",
+    "The original meal costs RM6.00. Your friend only has RM5.00. What can they buy instead?": "fara_budget_problem_burger",
+    "Your friend wants to save money. Which is cheaper: the fried noodles or the sandwich?": "fara_compare_fried_noodles",
+    "Your friend has RM5.00 for lunch. Can you confirm the budget?": "fara_confirm_budget",
+    "How would you change the order?": "fara_change_order",
+    "What should your friend buy for lunch?": "fara_recommend",
+    "Why is that a good choice?": "fara_reason",
+    "Welcome to Canteen Quest!": "fara_extra_welcome"
+};
+export function recordedVoice(text) { return Object.prototype.hasOwnProperty.call(dialogueClips, text) ? dialogueClips[text] : undefined; }
+export const feedbackVoice = (valid, score) => !valid ? "fara_extra_retry" : score === 10 ? "fara_extra_correct" : score >= 9 ? "fara_good" : "fara_improve";
+export const completionVoice = (level) => `fara_complete_level_${level}`;
