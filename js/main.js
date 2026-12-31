@@ -258,7 +258,7 @@ else if (screen === 'home' || screen === 'profile' || screen === 'how' || screen
 else
     draw('backgrounds/canteen_gameplay_background', [], settings.reduced); }
 function hud(label, more = '') { return `<header class="hud">${img('branding/canteen_quest_logo', 'hud-logo', 'Canteen Quest')}<div class="hud-main"><div><small>LEVEL ${level} · ${names[level - 1].toUpperCase()}</small><strong>${label}</strong></div>${more}</div>${ib('home', 'Home', 'home')}${ib('gear', 'Settings', 'settings')}</header>`; }
-function go(s) { if (screen === 'teacher' && s !== 'teacher' && cloudView)
+function go(s) { if (screen === 'classroom' && s !== 'classroom') issuedKey = ''; if (screen === 'teacher' && s !== 'teacher' && cloudView)
     restoreOfflineRows(); if (s === 'teacher' && !cloudView)
     issuedKey = ''; stopMic(); haltVoice(); modal.hidden = true; screen = s; render(); }
 function render() {
@@ -276,7 +276,7 @@ function render() {
         return;
     }
     if (screen === 'profile') {
-        ui.innerHTML = `${hud('Student profile')}<section class="panel center profile ${classroomAvailable ? 'online-profile' : ''}"><h1>Welcome to Canteen Quest!</h1><p>Use a school-assigned student ID, not your real name.</p><label class="field">Student ID<input id="student" maxlength="24" placeholder="e.g. CQ001" value="${id === 'Guest' ? '' : esc(id)}" autocomplete="off"></label>${classroomAvailable ? `<div class="class-join"><h2>Join your classroom</h2><div class="teacher-controls"><label>Class code<input id="class-code" maxlength="10" autocomplete="off"></label><label>Student email<input id="class-email" type="email" maxlength="254" autocomplete="username"></label><label>Password<input id="class-key" type="password" maxlength="128" autocomplete="current-password"></label></div><label class="consent-line"><input id="class-auto" type="checkbox"> Send my assessed report to my teacher automatically after each level.</label><p class="muted">Your teacher receives scores and response text, not audio. Join only with school approval. You can also submit manually.</p>${button('Join classroom', 'class-join', 'gold', classBusy)}</div>` : ''}<p class="muted">Offline progress stays on this browser. Export and share it privately.</p><div class="row">${button('Offline play', 'join')}${button('Guest play', 'guest', 'purple')}${onlineStudent ? button('Leave classroom', 'class-leave', 'brown small') : ''}</div></section>`;
+        ui.innerHTML = `${hud('Student profile')}<section class="panel center profile ${classroomAvailable ? 'online-profile' : ''}"><h1>Welcome to Canteen Quest!</h1><p>Use a school-assigned student ID, not your real name.</p><label class="field">Student ID<input id="student" maxlength="24" placeholder="e.g. CQ001" value="${id === 'Guest' ? '' : esc(id)}" autocomplete="off"></label>${classroomAvailable ? `<div class="class-join"><h2>Join your classroom</h2><div class="teacher-controls"><label>Class code<input id="class-code" maxlength="10" autocomplete="off"></label><label>Personal PIN<input id="class-key" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" placeholder="12-digit PIN"></label></div><label class="consent-line"><input id="class-auto" type="checkbox"> Send my assessed report to my teacher automatically after each level.</label><p class="muted">Your teacher receives scores and response text, not audio. Join only with school approval. You can also submit manually.</p>${button('Join classroom', 'class-join', 'gold', classBusy)}</div>` : ''}<p class="muted">Offline progress stays on this browser. Export and share it privately.</p><div class="row">${button('Offline play', 'join')}${button('Guest play', 'guest', 'purple')}${onlineStudent ? button('Leave classroom', 'class-leave', 'brown small') : ''}</div></section>`;
         return;
     }
     if (screen === 'map') {
@@ -464,7 +464,7 @@ ui.addEventListener('input', e => { const target = e.target; if (target.id === '
     music();
     stage.classList.toggle('reduced', settings.reduced);
 } });
-function action(a) { if (checkingAI)
+function action(a) { if (checkingAI || classBusy)
     return; if (a.startsWith('class-')) {
     void classroomAction(a);
     return;
@@ -811,7 +811,7 @@ function restoreOfflineRows() { if (cloudView) {
     teacherSearch = '';
 } }
 async function reloadClasses() { const x = await classroomAPI('classes'); classes = x.classes; }
-function renderClassroom() { ui.innerHTML = `${hud('Online classroom')}<section class="panel report teacher-panel"><h1>Online Classroom</h1>${!classroomAvailable ? `<p>Open the HTTPS-hosted Canteen Quest website to use online classrooms.</p>${button('Offline Teacher Portal', 'teacher', 'brown')}` : !onlineTeacher ? `<p>Sign in using the teacher account created by your school administrator.</p><div class="teacher-controls"><label>Teacher email<input id="class-user" type="email" autocomplete="username" maxlength="254"></label><label>Password<input id="class-password" type="password" autocomplete="current-password" maxlength="128"></label>${button('Sign in', 'class-login', 'play', classBusy)}</div>${button('Offline Teacher Portal', 'teacher', 'brown')}` : `<div class="row between"><p>Signed in as <b>${esc(onlineTeacher)}</b></p>${button('Sign out', 'class-logout', 'brown', classBusy)}</div><h2>Create classroom</h2><div class="teacher-controls"><label>Class name<input id="class-name" maxlength="60" placeholder="Form 1 Amanah"></label>${button('Create class', 'class-create', 'gold', classBusy)}</div>${issuedKey ? `<div class="teacher-ai"><b>Student access key — shown once</b><p class="key-display">${esc(issuedKey)}</p><p>Copy and share privately with this student only. Resetting the key revokes previous sessions.</p>${button('Hide key', 'class-hide-key', 'brown small')}</div>` : ''}<h2>Your classrooms</h2>${classes.map(c => `<section class="class-card"><div class="row between"><div><h3>${esc(c.name)}</h3><p>Class code: <b>${esc(c.code)}</b> · ${c.students.length} enrolled</p></div>${button('View submitted reports', 'class-view-' + c.code, 'blue', classBusy)}</div><details><summary>Enrolled students</summary>${c.students.map(st => `<div class="roster-row"><b>${esc(st)}</b></div>`).join('') || '<p>No students enrolled.</p>'}<p>Ask your Supabase administrator to add, remove or reset accounts or delete reports.</p></details></section>`).join('') || '<p>Create a class to begin.</p>'}<p class="muted">Use school-assigned IDs only. Reports are stored in Supabase. Account enrolment and deletion are administrator-managed in this pilot. Delete records according to school policy. Sign out on shared devices. No automatic email is sent.</p>`}</section>`; }
+function renderClassroom() { ui.innerHTML = `${hud('Online classroom')}<section class="panel report teacher-panel"><h1>Online Classroom</h1>${!classroomAvailable ? `<p>Open the HTTPS-hosted Canteen Quest website to use online classrooms.</p>${button('Offline Teacher Portal', 'teacher', 'brown')}` : !onlineTeacher ? `<p>Sign in using the teacher account created by your school administrator.</p><div class="teacher-controls"><label>Teacher email<input id="class-user" type="email" autocomplete="username" maxlength="254"></label><label>Password<input id="class-password" type="password" autocomplete="current-password" maxlength="128"></label>${button('Sign in', 'class-login', 'play', classBusy)}</div>${button('Offline Teacher Portal', 'teacher', 'brown')}` : `<div class="row between"><p>Signed in as <b>${esc(onlineTeacher)}</b></p>${button('Sign out', 'class-logout', 'brown', classBusy)}</div><h2>Create classroom</h2><div class="teacher-controls"><label>Class name<input id="class-name" maxlength="60" placeholder="Form 1 Amanah"></label>${button('Create class', 'class-create', 'gold', classBusy)}</div>${issuedKey ? `<div class="teacher-ai"><b>Registration results — PINs shown once</b><pre class="key-display" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text">${esc(issuedKey)}</pre><p>Save successful PINs securely and share each PIN privately with its own student. Do not distribute this whole list to students. PIN reset is administrator-managed for now.</p>${button('Hide results', 'class-hide-key', 'brown small')}</div>` : ''}<h2>Your classrooms</h2>${classes.map(c => `<section class="class-card"><div class="row between"><div><h3>${esc(c.name)}</h3><p>Class code: <b>${esc(c.code)}</b> · ${c.students.length} enrolled</p></div>${button('View submitted reports', 'class-view-' + c.code, 'blue', classBusy)}</div><details><summary>Enrolled students</summary>${c.students.map(st => `<div class="roster-row"><b>${esc(st)}</b></div>`).join('') || '<p>No students enrolled.</p>'}<p>Enter 1–30 school-assigned student IDs, separated by spaces, commas or new lines.</p><label>Student IDs<textarea id="roster-${esc(c.code)}" rows="3" maxlength="1000" placeholder="CQ001, CQ002, CQ003" style="display:block;width:100%;box-sizing:border-box"></textarea></label>${button('Register students', 'class-roster-' + c.code, 'gold', classBusy)}<p>Ask your administrator to remove accounts, reset PINs or delete reports.</p></details></section>`).join('') || '<p>Create a class to begin.</p>'}<p class="muted">Use school-assigned IDs only. Reports are stored in Supabase. Teachers can register students. Account deletion and PIN reset are administrator-managed in this pilot. Delete records according to school policy. Sign out on shared devices. No automatic email is sent.</p>`}</section>`; }
 async function submitClassReport(manual = true) { if (!onlineStudent || classBusy)
     return; if (manual && !confirm('Send your assessed scores, response text and feedback to the teacher of this classroom? No audio is sent.'))
     return; classBusy = true; const current = onlineStudent; try {
@@ -862,7 +862,6 @@ async function classroomAction(a) {
     }
     const value = (id) => ui.querySelector('#' + id)?.value || '';
     // Capture fields before rendering; never persist credentials in browser storage.
-    const studentEmail = value('class-email');
     const u = value('class-user'), password = value('class-password'), name = value('class-name'), student = value('student').trim(), code = value('class-code').trim().toUpperCase(), access = value('class-key'), auto = ui.querySelector('#class-auto')?.checked === true;
     classBusy = true;
     try {
@@ -894,7 +893,7 @@ async function classroomAction(a) {
                 throw Error('Enter your assigned student ID');
             if (!confirm('Join this classroom? Your teacher can receive assessed scores, response text and feedback. Use only with school approval.'))
                 return;
-            const x = await classroomAPI('join', { code, student, key: access, email: studentEmail });
+            const x = await classroomAPI('join', { code, student, key: access });
             onlineStudent = { code: x.code, student: x.who, auto };
             load(x.who);
             activeRun = false;
@@ -919,12 +918,19 @@ async function classroomAction(a) {
             notice('Classroom left.');
         }
         else if (a.startsWith('class-roster-')) {
-            const c = a.slice(13), st = value('roster-' + c).trim();
-            if (classes.find(x => x.code === c)?.students.includes(st) && !confirm('Reset this student’s access key and revoke their active sessions?'))
+            const c = a.slice(13);
+            const students = value('roster-' + c).trim().split(/[\s,;]+/).filter(Boolean).map(s => s.toUpperCase());
+            if (!students.length || students.length > 30 || students.some(s => !/^[A-Z0-9_-]{1,24}$/.test(s)) || new Set(students).size !== students.length)
+                throw Error('Enter 1–30 unique student IDs using letters, numbers, hyphens or underscores.');
+            if (!confirm('Register ' + students.length + ' student(s)? Save the new PINs securely before leaving this page.'))
                 return;
-            const x = await classroomAPI('roster', { code: c, student: st });
-            issuedKey = x.key;
-            await reloadClasses();
+            if (issuedKey && !confirm('Replace the previous registration results? Make sure you saved those PINs securely.'))
+                return;
+            const x = await classroomAPI('register-students', { code: c, students });
+            const labels = { already_enrolled: 'Already enrolled; PIN not reissued', lookup_failed: 'Lookup failed', account_creation_failed: 'Account creation failed', enrolment_failed: 'Enrolment failed', admin_review_required: 'Administrator review required' };
+            issuedKey = 'Class code: ' + c + '\n' + x.results.map(r => r.student_code + ': ' + (r.status === 'created' && /^\d{12}$/.test(r.pin || '') ? 'PIN ' + r.pin : (labels[r.status] || 'Check with administrator'))).join('\n');
+            try { await reloadClasses(); } catch { notice('Registration results received; roster refresh failed. Save PINs before refreshing.'); }
+            if (screen === 'classroom') render();
         }
         else if (a.startsWith('class-view-') || a.startsWith('class-refresh-')) {
             const c = a.startsWith('class-view-') ? a.slice(11) : a.slice(14);
