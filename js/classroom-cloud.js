@@ -1,6 +1,6 @@
 import {importReport, teacherSummary} from './teacher.js';
-const URL='https://xwrnqsmclskmucekkzvw.supabase.co';
-const KEY='sb_publishable_qoSuV0XBY7We5B73UwGUxA_bPBpUMsy';
+const URL='https://jvvvrdjakwdummulgwvx.supabase.co';
+const KEY='sb_publishable_yuekFGKuPN7TzA3oEoMvzA_0JvqyH1g';
 let session=null, role=null, enrollment=null, refreshing=null;
 const rest='/rest/v1/';
 const eq=(s)=>'eq.'+s;
