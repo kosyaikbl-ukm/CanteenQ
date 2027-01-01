@@ -5,6 +5,7 @@ let session=null, role=null, enrollment=null, refreshing=null;
 const rest='/rest/v1/';
 const eq=(s)=>'eq.'+s;
 const q=(table,params)=>rest+table+'?'+new URLSearchParams(params);
+function internalEmail(classCode,studentCode){return `${classCode.toLowerCase()}.${studentCode.toLowerCase()}@students.canteenquest.example.com`;}
 async function request(path,{method='GET',body,token,prefer}={}){
   const headers={apikey:KEY,Accept:'application/json'};
   if(token)headers.Authorization='Bearer '+token;
@@ -12,11 +13,11 @@ async function request(path,{method='GET',body,token,prefer}={}){
   if(prefer)headers.Prefer=prefer;
   const r=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error'});
   const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch{throw Error('Unexpected cloud response');}
-  if(!r.ok)throw Error(data?.message||data?.msg||data?.error_description||'Cloud request failed ('+r.status+')');
+  if(!r.ok)throw Error(data?.message||data?.msg||data?.error_description||(typeof data?.error==='string'?data.error:'')||'Cloud request failed ('+r.status+')');
   return data;
 }
 function saveAuth(data){if(!data?.access_token||!data?.refresh_token||!data?.user?.id)throw Error('Sign-in response incomplete');session={access:data.access_token,refresh:data.refresh_token,uid:data.user.id,expires:Date.now()+Number(data.expires_in||3600)*1000};}
-async function signIn(email,password){if(session)throw Error('Sign out of the current classroom account first'); if(!email.trim()||!password)throw Error('Enter your assigned email and password');saveAuth(await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:email.trim(),password}}));}
+async function signIn(email,password){if(session)throw Error('Sign out of the current classroom account first'); if(!email.trim()||!password)throw Error('Enter your assigned login details');saveAuth(await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:email.trim(),password}}));}
 async function token(){if(!session)throw Error('Sign in first');if(Date.now()+30000>=session.expires){if(!refreshing){refreshing=(async()=>{try{saveAuth(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh}}));}catch{session=null;role=null;enrollment=null;throw Error('Session expired. Reload and sign in again.');}finally{refreshing=null;}})();}await refreshing;}return session.access;}
 async function api(path,opts={}){return request(path,{...opts,token:await token()});}
 async function logout(){try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST',token:session.access});}catch{/* always remove local credentials */}finally{session=null;role=null;enrollment=null;}}
@@ -27,11 +28,19 @@ export async function classroomAPI(action,b={}){
   if(action==='status')return {available:true,teacher:null};
   if(action==='login'||action==='join'){
     const isTeacher=action==='login';
-    await signIn(isTeacher?b.user:b.email,isTeacher?b.password:b.key);
+    let studentCode='',classCode='';
+    if(isTeacher){await signIn(b.user,b.password);}
+    else{
+      studentCode=String(b.student??'').trim().toUpperCase();
+      classCode=String(b.code??'').trim().toUpperCase();
+      const pin=String(b.key??'').trim();
+      if(!/^[A-Z0-9_-]{1,24}$/.test(studentCode)||!/^[A-Z0-9]{1,10}$/.test(classCode)||!/^\d{12}$/.test(pin))throw Error('Enter your assigned student ID, class code and 12-digit PIN.');
+      try{await signIn(internalEmail(classCode,studentCode),pin);}catch(e){if(session)await logout();throw Error('Unable to sign in. Check your student ID, class code and PIN, or ask your teacher.');}
+    }
     try{
       if(isTeacher){const t=await api(q('cq_teachers',{select:'display_name',id:eq(session.uid)}));if(t.length!==1)throw Error('This account is not an authorised teacher');role='teacher';return {who:t[0].display_name};}
-      const s=await api(q('cq_students',{select:'id,student_code,class_id',auth_user_id:eq(session.uid)}));if(s.length!==1||s[0].student_code!==b.student)throw Error('Student ID does not match your enrolment');
-      const c=await api(q('cq_classes',{select:'id,class_code,class_name',id:eq(s[0].class_id)}));if(c.length!==1||c[0].class_code!==b.code)throw Error('Class code does not match your enrolment');
+      const s=await api(q('cq_students',{select:'id,student_code,class_id',auth_user_id:eq(session.uid)}));if(s.length!==1||s[0].student_code!==studentCode)throw Error('Student ID does not match your enrolment');
+      const c=await api(q('cq_classes',{select:'id,class_code,class_name',id:eq(s[0].class_id)}));if(c.length!==1||c[0].class_code!==classCode)throw Error('Class code does not match your enrolment');
       enrollment={...s[0],...{class_name:c[0].class_name,code:c[0].class_code}};role='student';return {who:s[0].student_code,code:c[0].class_code};
     }catch(e){await logout();throw e;}
   }
@@ -50,6 +59,15 @@ export async function classroomAPI(action,b={}){
     if(typeof b.name!=='string'||!b.name.trim()||b.name.length>60)throw Error('Enter a class name up to 60 characters');
     const code=Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
     await api(rest+'cq_classes',{method:'POST',prefer:'return=minimal',body:{teacher_id:session.uid,class_name:b.name.trim(),class_code:code}});return {code};
+  }
+  if(action==='register-students'){
+    const classCode=String(b.code??'').trim().toUpperCase();
+    if(!/^[A-Z0-9]{1,10}$/.test(classCode)||!Array.isArray(b.students)||b.students.length<1||b.students.length>30||!b.students.every(v=>typeof v==='string'))throw Error('Enter a class code and 1–30 student IDs.');
+    const codes=b.students.map(v=>v.trim().toUpperCase());
+    if(codes.some(v=>!/^[A-Z0-9_-]{1,24}$/.test(v))||new Set(codes).size!==codes.length)throw Error('Use unique student IDs with letters, numbers, hyphens or underscores only.');
+    const result=await api('/functions/v1/cq-register-students',{method:'POST',body:{class_code:classCode,student_codes:codes}});
+    if(!result||!Array.isArray(result.results)||result.class_code!==classCode)throw Error('Unexpected registration response. Check enrolled students before trying again.');
+    return result;
   }
   if(action==='reports'){
     const c=await ownClass(b.code);const students=await api(q('cq_students',{select:'id,student_code',class_id:eq(c.id)}));const rows=[];let invalid=0;
